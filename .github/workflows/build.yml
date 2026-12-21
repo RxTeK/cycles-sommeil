@@ -1,0 +1,295 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Creer le projet Android
+        run: |
+          mkdir -p proj/.
+          cat > proj/settings.gradle <<'EOF_FICHIER'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "CyclesSommeil"
+          include ':app'
+          EOF_FICHIER
+          mkdir -p proj/.
+          cat > proj/build.gradle <<'EOF_FICHIER'
+          plugins {
+              id 'com.android.application' version '8.5.2' apply false
+          }
+          EOF_FICHIER
+          mkdir -p proj/.
+          cat > proj/gradle.properties <<'EOF_FICHIER'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=false
+          EOF_FICHIER
+          mkdir -p proj/app
+          cat > proj/app/build.gradle <<'EOF_FICHIER'
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.cyclessommeil.app'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.cyclessommeil.app'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_1_8
+                  targetCompatibility JavaVersion.VERSION_1_8
+              }
+          }
+          EOF_FICHIER
+          mkdir -p proj/app/src/main
+          cat > proj/app/src/main/AndroidManifest.xml <<'EOF_FICHIER'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:label="Cycles de sommeil"
+                  android:icon="@drawable/ic_launcher"
+                  android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+                  android:allowBackup="true">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF_FICHIER
+          mkdir -p proj/app/src/main/res/drawable
+          cat > proj/app/src/main/res/drawable/ic_launcher.xml <<'EOF_FICHIER'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="96dp" android:height="96dp"
+              android:viewportWidth="96" android:viewportHeight="96">
+              <path android:fillColor="#3C4FD6" android:pathData="M0,0h96v96h-96z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M58,18 A32,32 0 1,0 78,62 A26,26 0 0,1 58,18 z"/>
+          </vector>
+          EOF_FICHIER
+          mkdir -p proj/app/src/main/java/com/cyclessommeil/app
+          cat > proj/app/src/main/java/com/cyclessommeil/app/MainActivity.java <<'EOF_FICHIER'
+          package com.cyclessommeil.app;
+
+          import android.app.Activity;
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+
+          public class MainActivity extends Activity {
+              private WebView web;
+
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  web = new WebView(this);
+                  web.setBackgroundColor(Color.TRANSPARENT);
+                  WebSettings s = web.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  setContentView(web);
+                  web.loadUrl("file:///android_asset/index.html");
+              }
+
+              @Override
+              public void onBackPressed() {
+                  finish();
+              }
+          }
+          EOF_FICHIER
+          mkdir -p proj/app/src/main/assets
+          cat > proj/app/src/main/assets/index.html <<'EOF_FICHIER'
+          <!doctype html>
+          <html lang="fr">
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Cycles de sommeil</title>
+          <style>
+          /* Layout: one narrow column, phone first. Mode switch, time input, list of 4 results, settings below. */
+          :root {
+            --bg: #eef1f7;
+            --surface: #ffffff;
+            --fg: #151a2c;
+            --muted: #5d6580;
+            --line: #d9deec;
+            --accent: #3c4fd6;
+            --accent-fg: #ffffff;
+            --good: #1c7a4d;
+            --good-bg: #dff3e8;
+            --font-display: "Space Grotesk", system-ui, sans-serif;
+            --font-body: "Inter", system-ui, sans-serif;
+          }
+          @media (prefers-color-scheme: dark) {
+            :root:not([data-theme="light"]) {
+              --bg: #0e1120; --surface: #181c33; --fg: #e8ebf7; --muted: #9aa2c4; --line: #2a3050;
+              --accent: #8f9cff; --accent-fg: #0e1120; --good: #6fd9a0; --good-bg: #17382b;
+              color-scheme: dark;
+            }
+          }
+          :root[data-theme="dark"] {
+            --bg: #0e1120; --surface: #181c33; --fg: #e8ebf7; --muted: #9aa2c4; --line: #2a3050;
+            --accent: #8f9cff; --accent-fg: #0e1120; --good: #6fd9a0; --good-bg: #17382b;
+            color-scheme: dark;
+          }
+          body {
+            background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.5;
+            padding-block: 24px;
+            padding-left: max(16px, env(safe-area-inset-left, 0px));
+            padding-right: max(16px, env(safe-area-inset-right, 0px));
+          }
+          main { max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+          h1 { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.15; margin: 0; text-wrap: balance; }
+          .sub { color: var(--muted); margin: 6px 0 0; font-size: .95rem; }
+          .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+          .tabs button { font: 500 .95rem var(--font-body); color: var(--muted); background: none; border: 0; border-radius: 9px; padding: 10px 8px; cursor: pointer; }
+          .tabs button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+          button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+          .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+          label.big { display: flex; flex-direction: column; gap: 8px; font-size: .85rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+          input[type="time"], input[type="number"] {
+            font-family: var(--font-display); font-weight: 700; color: var(--fg); background: var(--bg);
+            border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-width: 0;
+          }
+          input[type="time"] { font-size: 2.4rem; width: 100%; text-align: center; font-variant-numeric: tabular-nums; }
+          .results { display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 0; padding: 0; }
+          .row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+          .row .t { font-family: var(--font-display); font-weight: 700; font-size: 1.9rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
+          .row .d { color: var(--muted); font-size: .9rem; text-align: right; font-variant-numeric: tabular-nums; }
+          .row .dots { grid-column: 1 / -1; display: flex; gap: 4px; flex-wrap: wrap; }
+          .row .dots i { width: 14px; height: 6px; border-radius: 3px; background: var(--accent); opacity: .85; }
+          .row.rec { border-color: var(--good); }
+          .badge { font-size: .72rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--good); background: var(--good-bg); border-radius: 999px; padding: 2px 8px; margin-left: 8px; vertical-align: middle; }
+          .hint { font-size: .85rem; color: var(--muted); margin: 0; }
+          .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+          .settings label { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; color: var(--muted); min-width: 0; }
+          .settings input { font-size: 1.2rem; width: 100%; }
+          @media (prefers-reduced-motion: no-preference) { .tabs button { transition: background .15s, color .15s; } }
+          html,body{margin:0}
+          </style>
+
+          <main>
+            <header>
+              <h1>Cycles de sommeil</h1>
+              <p class="sub">Réveille-toi en fin de cycle, en sommeil léger, pour éviter la tête dans le cul.</p>
+            </header>
+
+            <div class="tabs" role="group" aria-label="Mode">
+              <button id="m-wake" aria-pressed="true" type="button">Je veux me réveiller à</button>
+              <button id="m-bed" aria-pressed="false" type="button">Je me couche à</button>
+            </div>
+
+            <div class="card">
+              <label class="big" for="time"><span id="tlabel">Heure de réveil</span>
+                <input id="time" type="time" value="09:00">
+              </label>
+            </div>
+
+            <div>
+              <p class="hint" id="rtitle" style="margin-bottom:8px"></p>
+              <ul class="results" id="out"></ul>
+            </div>
+
+            <div class="card">
+              <div class="settings">
+                <label for="cyc">Durée d'un cycle (min)
+                  <input id="cyc" type="number" inputmode="numeric" min="60" max="130" value="90">
+                </label>
+                <label for="fall">Temps pour s'endormir (min)
+                  <input id="fall" type="number" inputmode="numeric" min="0" max="90" value="15">
+                </label>
+              </div>
+            </div>
+
+            <p class="hint">Un cycle dure en général 80 à 110 minutes et varie d'une nuit à l'autre. Les résultats restent approximatifs. 5 à 6 cycles (7h30 à 9h) conviennent à la plupart des adultes.</p>
+          </main>
+
+          <script>
+          (function () {
+            var mode = "wake";
+            var $ = function (id) { return document.getElementById(id); };
+            var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+            function fmt(mins) { mins = ((mins % 1440) + 1440) % 1440; return pad(Math.floor(mins / 60)) + ":" + pad(mins % 60); }
+            function dur(m) { return Math.floor(m / 60) + " h " + pad(m % 60); }
+            function num(id, def) { var v = parseInt($(id).value, 10); return isNaN(v) ? def : v; }
+
+            function render() {
+              var parts = ($("time").value || "09:00").split(":");
+              var t = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+              var cyc = Math.max(60, Math.min(130, num("cyc", 90)));
+              var fall = Math.max(0, Math.min(90, num("fall", 15)));
+              var out = $("out");
+              out.innerHTML = "";
+              $("rtitle").textContent = mode === "wake"
+                ? "Heures de coucher conseillées pour un réveil à " + fmt(t) + " :"
+                : "Heures de réveil possibles si tu t'endors après " + fall + " min :";
+              [7, 6, 5, 4].forEach(function (n) {
+                var sleep = n * cyc;
+                var when = mode === "wake" ? t - fall - sleep : t + fall + sleep;
+                var li = document.createElement("li");
+                li.className = "row" + (n === 5 || n === 6 ? " rec" : "");
+                var dots = "";
+                for (var i = 0; i < n; i++) dots += "<i></i>";
+                li.innerHTML =
+                  '<div><span class="t">' + fmt(when) + "</span>" + (n === 5 || n === 6 ? '<span class="badge">idéal</span>' : "") + "</div>" +
+                  '<div class="d">' + n + " cycles<br>" + dur(sleep) + " de sommeil</div>" +
+                  '<div class="dots" aria-hidden="true">' + dots + "</div>";
+                out.appendChild(li);
+              });
+            }
+
+            function setMode(m) {
+              mode = m;
+              $("m-wake").setAttribute("aria-pressed", m === "wake");
+              $("m-bed").setAttribute("aria-pressed", m === "bed");
+              $("tlabel").textContent = m === "wake" ? "Heure de réveil" : "Heure de coucher";
+              if (m === "bed") { var d = new Date(); $("time").value = pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+              else { $("time").value = "09:00"; }
+              render();
+            }
+
+            $("m-wake").onclick = function () { setMode("wake"); };
+            $("m-bed").onclick = function () { setMode("bed"); };
+            ["time", "cyc", "fall"].forEach(function (id) { $(id).addEventListener("input", render); });
+            render();
+          })();
+          </script>
+
+          </html>
+          EOF_FICHIER
+      - name: Compiler l'APK
+        working-directory: proj
+        run: gradle assembleDebug --no-daemon
+      - name: Renommer l'APK
+        run: cp proj/app/build/outputs/apk/debug/app-debug.apk cycles-sommeil.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cycles-sommeil-apk
+          path: cycles-sommeil.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Cycles de sommeil (build ${{ github.run_number }})
+          files: cycles-sommeil.apk
